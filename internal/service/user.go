@@ -452,8 +452,24 @@ func (u *User) Delete(ctx context.Context, in *users.Id) (*users.MyBoolean, erro
 // List func
 func (u *User) List(in *users.ListUserRequest, stream users.UserService_ListServer) error {
 	ctx := stream.Context()
+	ctx, err := getMetadata(ctx)
+	if err != nil {
+		return err
+	}
+
+	// get user login
+	var userLogin model.User
+	userLogin.Pb.Id = ctx.Value(app.Ctx("userID")).(string)
+	err = userLogin.Get(ctx, u.Db)
+	if err != nil {
+		return err
+	}
+
 	var userModel model.User
-	query, paramQueries, paginationResponse, err := userModel.ListQuery(ctx, u.Db, in)
+	query, paramQueries, paginationResponse, err := userModel.ListQuery(ctx, u.Db, in, &userLogin.Pb)
+	if err != nil {
+		return err
+	}
 
 	rows, err := u.Db.QueryContext(ctx, query, paramQueries...)
 	if err != nil {
