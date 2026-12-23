@@ -386,7 +386,7 @@ func (u *User) Delete(ctx context.Context, db *sql.DB) error {
 }
 
 // ListQuery builder
-func (u *User) ListQuery(ctx context.Context, db *sql.DB, in *users.ListUserRequest) (string, []interface{}, *users.UserPaginationResponse, error) {
+func (u *User) ListQuery(ctx context.Context, db *sql.DB, in *users.ListUserRequest, userLogin *users.User) (string, []interface{}, *users.UserPaginationResponse, error) {
 	var paginationResponse users.UserPaginationResponse
 	query := `
 		SELECT users.id, users.company_id, users.region_id, users.branch_id, users.name, users.email,
@@ -394,17 +394,22 @@ func (u *User) ListQuery(ctx context.Context, db *sql.DB, in *users.ListUserRequ
 		FROM users
 		JOIN groups ON users.group_id = groups.id
 	`
-	where := []string{}
-	paramQueries := []interface{}{}
+	where := []string{"users.company_id = $1"}
+	paramQueries := []interface{}{userLogin.GetCompanyId()}
+
+	if len(userLogin.GetRegionId()) > 0 {
+		paramQueries = append(paramQueries, userLogin.GetRegionId())
+		where = append(where, fmt.Sprintf(`users.region_id = $%d`, len(paramQueries)))
+	}
+
+	if len(userLogin.GetBranchId()) > 0 {
+		paramQueries = append(paramQueries, userLogin.GetBranchId())
+		where = append(where, fmt.Sprintf(`users.branch_id = $%d`, len(paramQueries)))
+	}
 
 	if len(in.GetBranchId()) > 0 {
 		paramQueries = append(paramQueries, in.GetBranchId())
 		where = append(where, fmt.Sprintf(`users.branch_id = $%d`, len(paramQueries)))
-	}
-
-	if len(in.GetCompanyId()) > 0 {
-		paramQueries = append(paramQueries, in.GetCompanyId())
-		where = append(where, fmt.Sprintf(`users.company_id = $%d`, len(paramQueries)))
 	}
 
 	if len(in.GetPagination().GetSearch()) > 0 {
